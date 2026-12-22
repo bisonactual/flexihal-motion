@@ -574,6 +574,14 @@ static void atc_poll (void *data)
     static int zero_count   = 0;
     static int one_count    = 0;
 
+    // Start-up can take over a second (settings restored to their defaults), and there is no spindle until its end:
+    // drawbar_open() and drawbar_close() would call functions through a NULL pointer.
+    if(!sys.driver_started) {
+        task_delete(atc_poll, NULL);
+        task_add_delayed(atc_poll, NULL, 100);
+        return;
+    }
+
     read_atc_ports();
 
     prev_val = val;

@@ -400,6 +400,11 @@ static void send_status_info (void)
 
     if(ms < last_ms + 10) // don't spam the port
     return;
+
+    // No spindle until the end of start-up, and keypad_poll() can come before that when start-up takes over a second
+    // (settings restored to their defaults). With the FPU in use, reading through the NULL pointer is a hard fault.
+    if((spindle = spindle_get(0)) == NULL)
+        return;
     
     memcpy(current_position, sys.position, sizeof(sys.position));
 
@@ -464,8 +469,6 @@ static void send_status_info (void)
 
     status_packet.coolant_state = hal.coolant.get_state();
     status_packet.feed_override = sys.override.feed_rate;
-
-    spindle = spindle_get(0);
 
     if(spindle->get_state)
         spindle_state = spindle->get_state(spindle);
