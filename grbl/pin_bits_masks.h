@@ -223,7 +223,7 @@ static inline aux_ctrl_t *aux_ctrl_get_fn (aux_gpio_t gpio)
 
     if(sizeof(aux_ctrl) / sizeof(aux_ctrl_t)) {
         uint_fast8_t idx;
-        for(idx = 0; ctrl_pin == NULL && aux_ctrl[idx].gpio.pin != 0xFF && idx < sizeof(aux_ctrl) / sizeof(aux_ctrl_t); idx++) {
+        for(idx = 0; ctrl_pin == NULL && idx < sizeof(aux_ctrl) / sizeof(aux_ctrl_t) && aux_ctrl[idx].gpio.pin != 0xFF; idx++) {
             if(aux_ctrl[idx].gpio.pin == gpio.pin && aux_ctrl[idx].gpio.port == gpio.port)
                 ctrl_pin = &aux_ctrl[idx];
         }
