@@ -511,9 +511,13 @@ FLASHMEM void report_grbl_settings (bool all, void *data)
         free(all_settings);
 
     } else do {
-        for(idx = 0; idx < n_settings; idx++)
-            settings_iterator(&details->settings[idx], print_setting, data);
-    } while((details = details->next));
+        for(idx = 0; idx < details->n_settings; idx++) {
+            setting = &details->settings[idx];
+            if(!is_hidden(setting) && (all || setting->type == Setting_IsLegacy || setting->type == Setting_IsLegacyFn) &&
+                  (setting->is_available == NULL || setting->is_available(setting, 0)))
+                settings_iterator(setting, print_setting, data);
+        }
+    } while(all && (details = details->next));
 }
 
 
