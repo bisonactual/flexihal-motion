@@ -1067,8 +1067,14 @@ char *gc_normalize_block (char *block, status_code_t *status, char **message)
 // In this function, all units and positions are converted and exported to internal functions
 // in terms of (mm, mm/min) and absolute machine coordinates, respectively.
 
+// A plugin's check of each G word (its number and hundredths) and of each block (-1) before it is parsed: false refuses it
+bool (*gc_g_check)(int32_t number, uint_fast16_t hundredths) = NULL;
+
 status_code_t gc_execute_block (char *block)
 {
+    if(gc_g_check && !gc_g_check(-1, 0))
+        return Status_GcodeUnsupportedCommand;
+
     PROGMEM static const parameter_words_t axis_words_mask = {
         .x = On,
         .y = On,
@@ -1389,6 +1395,9 @@ status_code_t gc_execute_block (char *block)
 
                 user_mcode = UserMCode_Unsupported;
                 word_bit.modal_group.mask = 0;
+
+                if(gc_g_check && !gc_g_check((int32_t)int_value, mantissa))
+                    RETURN(Status_GcodeUnsupportedCommand);
 
                 switch(int_value) {
 

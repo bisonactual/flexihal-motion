@@ -79,13 +79,7 @@ static volatile queue_entry_t *tail, *head, *packet = NULL;
 static volatile modbus_state_t state = ModBus_Idle;
 static uint8_t dir_port = IOPORT_UNASSIGNED;
 
-static struct {
-    uint32_t tx_count;
-    uint32_t retries;
-    uint32_t timeouts;
-    uint32_t crc_errors;
-    uint32_t rx_exceptions;
-} stats = {};
+static modbus_rtu_stats_t stats = {};
 
 static driver_reset_ptr driver_reset;
 static on_report_options_ptr on_report_options;
@@ -548,6 +542,11 @@ FLASHMEM static status_code_t report_stats (sys_state_t state, char *args)
         stats.tx_count = stats.retries = stats.timeouts = stats.rx_exceptions = stats.crc_errors = 0;
 
     return Status_OK;
+}
+
+const modbus_rtu_stats_t *modbus_rtu_get_stats (void)
+{
+    return &stats;
 }
 
 modbus_rtu_stream_t *modbus_get_rtu_stream (void)

@@ -172,6 +172,19 @@ void modbus_write_u16 (uint8_t *p, uint16_t value);
 bool modbus_register_api (const modbus_api_t *api);
 modbus_rtu_stream_t *modbus_get_rtu_stream (void);
 
+// Counters kept by the RTU driver (also shown by its stats $ command).
+#define MODBUS_RTU_STATS 1
+
+typedef struct {
+    uint32_t tx_count;
+    uint32_t retries;
+    uint32_t timeouts;
+    uint32_t crc_errors;
+    uint32_t rx_exceptions;
+} modbus_rtu_stats_t;
+
+const modbus_rtu_stats_t *modbus_rtu_get_stats (void);
+
 // Experimental high level API
 
 const modbus_function_properties_t *modbus_get_function_properties (modbus_function_t function);

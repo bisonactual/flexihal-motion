@@ -34,11 +34,11 @@
 /* This option switches f_mkfs() function. (0:Disable or 1:Enable) */
 
 
-#define FF_USE_FASTSEEK	0
+#define FF_USE_FASTSEEK	1 // spool-motioncore: the spool file is one run
 /* This option switches fast seek function. (0:Disable or 1:Enable) */
 
 
-#define FF_USE_EXPAND	0
+#define FF_USE_EXPAND	1 // spool-motioncore: the spool file made in one run
 /* This option switches f_expand function. (0:Disable or 1:Enable) */
 
 

@@ -258,6 +258,24 @@
   keyway_init();
 #endif
 
+#if FLIGHT_RECORDER_ENABLE
+    extern void flight_recorder_init (void);
+    flight_recorder_init(); // after the other plugins, so their NVS space doesn't move
+#endif
+
+#if MC_ADAPTER_ENABLE
+    extern void mc_adapter_init (void);
+    mc_adapter_init(); // spool-motioncore: motioncore as the motion planner, and the spool
+#endif
+#if NET_W5500_SOCKETS
+    extern bool net_w5500_settings_init (void);
+    net_w5500_settings_init(); // spool-motioncore: the network module's own settings, last so no other block moves
+#endif
+#if MC_ADAPTER_ENABLE
+    extern void mc_spool_late_init (void);
+    mc_spool_late_init(); // spool-motioncore: settings after the network's ($797, the machine profile's copy), last
+#endif
+
 // End third party plugin definitions.
 
 #if ODOMETER_ENABLE

@@ -2566,7 +2566,10 @@ static bool driver_setup (settings_t *settings)
 
     hal.settings_changed(settings, (settings_changed_flags_t){0});
 
-#if ETHERNET_ENABLE
+#if ETHERNET_ENABLE && NET_W5500_SOCKETS
+    extern bool net_w5500_start (void);
+    net_w5500_start();      // spool-motioncore: the W5500's own TCP/IP (spool_motioncore/net_w5500.c)
+#elif ETHERNET_ENABLE
     enet_start();
 #endif
 
@@ -3077,7 +3080,10 @@ bool driver_init (void)
     board_init();
 #endif
 
-#if ETHERNET_ENABLE
+#if ETHERNET_ENABLE && NET_W5500_SOCKETS
+    extern bool net_w5500_init (void);
+    net_w5500_init();       // spool-motioncore: the W5500's own TCP/IP (spool_motioncore/net_w5500.c)
+#elif ETHERNET_ENABLE
     enet_init();
 #endif
 

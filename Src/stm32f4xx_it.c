@@ -82,6 +82,7 @@ void NMI_Handler(void)
 /**
   * @brief This function handles Hard fault interrupt.
   */
+#if !MC_BENCH_WATCHDOG // spool-motioncore: the bench build has its own (spool_motioncore/mc_bench_a7.c)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
@@ -93,6 +94,7 @@ void HardFault_Handler(void)
     /* USER CODE END W1_HardFault_IRQn 0 */
   }
 }
+#endif
 
 /**
   * @brief This function handles Memory management fault.
@@ -208,7 +210,14 @@ void OTG_FS_IRQHandler(void)
   /* USER CODE BEGIN OTG_FS_IRQn 0 */
 
   /* USER CODE END OTG_FS_IRQn 0 */
+#if MC_ADAPTER_ENABLE
+  uint32_t mc_c0 = DWT->CYCCNT;     // spool-motioncore: the USB interrupt's time ($MCS=USBCPU)
+#endif
   HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS);
+#if MC_ADAPTER_ENABLE
+  extern void mc_usb_irq_cycles (uint32_t c);
+  mc_usb_irq_cycles(DWT->CYCCNT - mc_c0);
+#endif
   /* USER CODE BEGIN OTG_FS_IRQn 1 */
 
   /* USER CODE END OTG_FS_IRQn 1 */

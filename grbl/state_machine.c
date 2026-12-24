@@ -255,13 +255,14 @@ void state_set (sys_state_t new_state)
 
             case STATE_CYCLE:
                 if (sys_state == STATE_IDLE) {
-                    // Start cycle only if queued motions exist in planner buffer and the motion is not canceled.
+                    // Start cycle only if queued motions exist in planner buffer (or timed segments in the
+                    // segment buffer, or more timed motion held by their producer) and the motion is not canceled.
                     plan_block_t *block;
-                    if ((block = plan_get_current_block())) {
+                    if ((block = plan_get_current_block()) || st_timed_ready()) {
                         sys_state = new_state;
                         sys.steppers_deenergize = false;    // Cancel stepper deenergize if pending.
                         st_prep_buffer();                   // Initialize step segment buffer before beginning cycle.
-                        if (block->spindle.state.synchronized) {
+                        if (block && block->spindle.state.synchronized) {
 
                             uint32_t ms = hal.get_elapsed_ticks();
 

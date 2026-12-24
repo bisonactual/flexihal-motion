@@ -68,6 +68,7 @@ DCRAM static segment_t segment_buffer[SEGMENT_BUFFER_SIZE];
 
 // Stepper ISR data struct. Contains the running data for the main stepper ISR.
 static stepper_t st = {};
+static volatile uint32_t executing_line_number = 0;
 
 #if ADAPTIVE_MULTI_AXIS_STEP_SMOOTHING
 typedef struct {
@@ -85,6 +86,11 @@ static volatile bool exec_fast_hold = false;
 
 // Stepper timer ticks per minute
 static float cycles_per_min;
+static float timed_carry = 0.0f; // timed segments: seconds of step timer rounding carried to the next piece
+st_backend_t st_backend = {0};   // motion back end (spool-motioncore)
+static output_command_t *timed_outputs = NULL; // spool-motioncore: M62/M63 for the next timed block (st_timed_set_outputs)
+volatile int32_t st_adjusted[N_AXIS];   // spool-motioncore: pos_adjust applied so far (what the motors have of backlash)
+static bool timed_active = false; // timed segments were pushed since the last reset: no fast hold
 
 // Step segment ring buffer pointers
 static volatile segment_t *segment_buffer_tail, *segment_buffer_head;
@@ -499,10 +505,20 @@ ISR_CODE void ISR_FUNC(stepper_driver_interrupt_handler)(void)
 
                 st.exec_block = st.exec_segment->exec_block;
                 st.step_event_count = st.exec_block->step_event_count;
+                executing_line_number = st.exec_block->line_number;
                 st.new_block = true;
 #if ENABLE_BACKLASH_COMPENSATION
                 backlash_motion = st.exec_block->backlash_motion;
 #endif
+                if(st.exec_block->adjust) {     // timed segments: the motor's backlash steps are not the tool's
+                    uint_fast8_t i = N_AXIS;
+                    do {
+                        i--;
+                        sys.position[i] -= st.exec_block->pos_adjust[i];
+                        st_adjusted[i] += st.exec_block->pos_adjust[i];
+                    } while(i);
+                    st.exec_block->adjust = false;
+                }
 
                 if(st.exec_block->overrides.sync)
                     sys.override.control = st.exec_block->overrides;
@@ -597,6 +613,17 @@ ISR_CODE void ISR_FUNC(stepper_driver_interrupt_handler)(void)
 #else
         bit_true(sys.rt_exec_state, EXEC_MOTION_CANCEL);
 #endif
+    }
+    // spool-motioncore: the probe watch on the back end's motion (protected moves), read as the probe cycle reads it.
+    // Armed once the probe reads clear (watch 1), or at once (2); a contact latches the position and ends the watch.
+    else if(st_backend.watch) {
+        if(!hal.probe.get_state().triggered)
+            st_backend.watch = 2;
+        else if(st_backend.watch == 2) {
+            st_backend.watch = 0;
+            memcpy(sys.probe_position, sys.position, sizeof(sys.position));
+            st_backend.contact = true;
+        }
     }
 
     register axes_signals_t step_out = (axes_signals_t){0};
@@ -753,12 +780,18 @@ FLASHMEM void st_reset (void)
 
     st_prep_block = &st_block_buffer[0];
 
+    timed_outputs = NULL;           // spool-motioncore: outputs for a timed block never pushed
+    if(st_backend.reset)
+        st_backend.reset();
+
     // Initialize stepper algorithm variables.
     pl_block = NULL;  // Planner block pointer used by segment buffer
     segment_buffer_tail = segment_buffer_head = &segment_buffer[0]; // empty = tail
 
     memset(&prep, 0, sizeof(prep));
     memset(&st, 0, sizeof(stepper_t));
+    timed_carry = 0.0f;
+    timed_active = false;
 
 #if ADAPTIVE_MULTI_AXIS_STEP_SMOOTHING
     // TODO: move to driver?
@@ -800,10 +833,20 @@ void st_rpm_changed (float rpm)
     prep.current_spindle_rpm = rpm;
 }
 
+// Returns the line number of the block the steppers are executing, or of the last one executed.
+// Unlike the planner's current block, which the segment generator may have moved past,
+// this never runs ahead of the motion.
+uint32_t st_get_executing_line_number (void)
+{
+    return executing_line_number;
+}
+
 // Called by planner_recalculate() when the executing block is updated by the new plan.
 void st_update_plan_block_parameters (bool fast_hold)
 {
-    if(fast_hold) { // NOTE: experimental code!
+    // Timed segments are a planned profile of relative moves: a fast hold would drop planned path (and mid-ramp
+    // jump the speed). Their producer plans the stop instead.
+    if(fast_hold && !timed_active) { // NOTE: experimental code!
 
         hal.irq_disable();
 
@@ -885,6 +928,10 @@ void st_prep_buffer (void)
     if (sys.step_control.end_motion)
         return;
 
+    // Motion back end (spool-motioncore): the planner's ordinary blocks are its to prepare.
+    if(st_backend.prep && !sys.step_control.execute_sys_motion && st_backend.prep())
+        return;
+
     while (segment_buffer_head->next != segment_buffer_tail) { // Check if we need to fill the buffer.
 
         // Determine if we need to load a new planner block or if the block needs to be recomputed.
@@ -946,6 +993,8 @@ void st_prep_buffer (void)
                 st_prep_block->direction = pl_block->direction;
                 st_prep_block->programmed_rate = pl_block->programmed_rate;
 //                st_prep_block->r = pl_block->programmed_rate;
+                st_prep_block->tag = 0;
+                st_prep_block->adjust = false;
                 st_prep_block->millimeters = pl_block->millimeters;
                 st_prep_block->steps_per_mm = (float)pl_block->step_event_count / pl_block->millimeters;
                 st_prep_block->spindle = pl_block->spindle.hal;
@@ -954,6 +1003,7 @@ void st_prep_buffer (void)
                 st_prep_block->offset_id = pl_block->offset_id;
                 st_prep_block->backlash_motion = pl_block->condition.backlash_motion;
                 st_prep_block->message = pl_block->message;
+                st_prep_block->line_number = pl_block->line_number;
                 pl_block->message = NULL;
 
                 // Initialize segment buffer data for generating the segments.
@@ -1446,6 +1496,146 @@ if(jlog.idx < sizeof(jlog.data) - 1 && prep.ramp_type != Ramp_Cruise) {
     }
 }
 
+
+// Timed segments: one straight piece with its own duration, bypassing the planner.
+// spool-motioncore: output commands (M62/M63) for the next timed block pushed, run as that block starts, as the
+// planner's are. NULL clears.
+void st_timed_set_outputs (output_command_t *cmds)
+{
+    timed_outputs = cmds;
+}
+
+bool st_timed_push (const int32_t *delta_steps, float duration_s, float rate_mm_min, uint32_t tag)
+{
+    return st_timed_push_adj(delta_steps, NULL, duration_s, rate_mm_min, tag);
+}
+
+// The same, with steps of the motor's that are not the tool's: pos_adjust[] (per axis, signed, included in
+// delta_steps) is taken off the counted position as the segment starts, so the position stays the tool's
+// (motioncore's backlash compensation; grblHAL's own steps its backlash blocks uncounted the same way).
+bool st_timed_push_adj (const int32_t *delta_steps, const int32_t *pos_adjust, float duration_s, float rate_mm_min, uint32_t tag)
+{
+    if(segment_buffer_head->next == segment_buffer_tail)
+        return false;
+
+    timed_active = true;
+    st_block_t *block = st_prep_block->next;
+    uint_fast8_t idx = N_AXIS;
+    uint32_t n = 0;
+    axes_signals_t direction = st_prep_block->direction;
+
+    do {
+        idx--;
+        uint32_t s = (uint32_t)labs((long)delta_steps[idx]);
+        if(delta_steps[idx] < 0)
+            direction.bits |= bit(idx);
+        else if(delta_steps[idx] > 0)
+            direction.bits &= ~bit(idx);
+#if ADAPTIVE_MULTI_AXIS_STEP_SMOOTHING
+        block->steps.value[idx] = s << MAX_AMASS_LEVEL;
+#else
+        block->steps.value[idx] = s << 1;
+#endif
+        if(s > n)
+            n = s;
+    } while(idx);
+
+    float ticks = (duration_s + timed_carry) * (float)hal.f_step_timer;
+
+    if(n == 0 && !st_backend.prep) { // no step to take: the time goes to the next piece
+        timed_carry += duration_s;
+        return true;
+    }
+
+    st_prep_block = block;
+#if ADAPTIVE_MULTI_AXIS_STEP_SMOOTHING
+    block->step_event_count = n << MAX_AMASS_LEVEL;
+#else
+    block->step_event_count = n << 1;
+#endif
+    block->direction = direction;
+    block->millimeters = 0.0f;
+    block->steps_per_mm = 0.0f;
+    block->programmed_rate = rate_mm_min;
+    block->message = NULL;
+    block->output_commands = timed_outputs; // spool-motioncore: run as the block starts, as a planner block's are
+    timed_outputs = NULL;
+    memset(&block->overrides, 0, sizeof(block->overrides));
+    block->backlash_motion = false;
+    if((block->adjust = pos_adjust != NULL))
+        memcpy(block->pos_adjust, pos_adjust, sizeof(block->pos_adjust));
+    block->dynamic_rpm = false;
+    block->offset_id = st_prep_block->offset_id;
+    block->spindle = NULL;
+    block->tag = tag;
+
+    segment_t *seg = (segment_t *)segment_buffer_head;
+    uint32_t cycles = (uint32_t)(ticks / (float)(n ? n : 1));
+    if(cycles == 0)
+        cycles = 1;
+
+    seg->exec_block = block;
+    seg->n_step = n;
+    seg->spindle_sync = false;
+    seg->cruising = false;
+    seg->update_pwm = NULL;
+    seg->update_rpm = NULL;
+    seg->target_position = 0.0f;
+    seg->current_rate = rate_mm_min;
+    seg->ramp_type = Ramp_Cruise;
+#if ADAPTIVE_MULTI_AXIS_STEP_SMOOTHING
+    if (cycles < amass.level_1 || n == 0)
+        seg->amass_level = 0;
+    else {
+        seg->amass_level = cycles < amass.level_2 ? 1 : (cycles < amass.level_3 ? 2 : 3);
+        cycles >>= seg->amass_level;
+        seg->n_step <<= seg->amass_level;
+    }
+#endif
+    seg->cycles_per_tick = cycles;
+
+    timed_carry = (ticks - (float)(seg->n_step ? seg->n_step : 1) * (float)cycles) / (float)hal.f_step_timer;
+    prep.current_speed = rate_mm_min;
+
+    segment_buffer_head = segment_buffer_head->next;
+
+    return true;
+}
+
+uint_fast8_t st_timed_room (void)
+{
+    uint_fast8_t n = 0;
+    segment_t *s = (segment_t *)segment_buffer_head;
+
+    while(s->next != segment_buffer_tail) {
+        n++;
+        s = s->next;
+    }
+
+    return n;
+}
+
+bool st_timed_pending (void)
+{
+    return segment_buffer_tail != segment_buffer_head;
+}
+
+uint32_t st_timed_exec_tag (void)
+{
+    return st.exec_block ? st.exec_block->tag : 0;
+}
+
+static bool (*timed_more)(void) = NULL;
+
+void st_timed_set_more (bool (*more)(void))
+{
+    timed_more = more;
+}
+
+bool st_timed_ready (void)
+{
+    return st_timed_pending() || (timed_more && timed_more());
+}
 
 // Called by realtime status reporting to fetch the current speed being executed. This value
 // however is not exactly the current speed, but the speed computed in the last step segment

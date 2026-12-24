@@ -58,8 +58,13 @@ typedef struct st_block {
     gc_override_flags_t overrides;     //!< Block bitfield variable for overrides
     bool backlash_motion;
     bool dynamic_rpm;                  //!< Tracks motions that require dynamic RPM adjustment
+    bool adjust;                       //!< Timed segments: pos_adjust is to be applied when the block starts
+    int32_t pos_adjust[N_AXIS];        //!< Timed segments: steps of the motor's that are not the tool's (backlash
+                                       //!< compensation), taken off the counted position as the block starts
     offset_id_t offset_id;
     spindle_ptrs_t *spindle;           //!< Pointer to current spindle for motions that require dynamic RPM adjustment
+    uint32_t tag;                      //!< Timed segments: the caller's tag for the piece (0 for planner blocks)
+    uint32_t line_number;              //!< Line number of the planner block, for reporting the line being executed
 } st_block_t;
 
 typedef struct st_segment {
@@ -150,8 +155,52 @@ void st_prep_buffer (void);
 // Called by planner_recalculate() when the executing block is updated by the new plan.
 void st_update_plan_block_parameters (bool fast_hold);
 
+/*! \brief Timed segments: straight pieces of motion with their own duration, handed to the stepper directly,
+bypassing the planner. Used for motion timed elsewhere (S-curve playback from a spool).
+*/
+#define ST_TIMED_SEGMENTS 1
+
+// Adds one piece: steps per axis (signed), its duration, its speed for reporting, and a tag.
+// Returns false if the segment buffer is full.
+bool st_timed_push (const int32_t *delta_steps, float duration_s, float rate_mm_min, uint32_t tag);
+#define ST_TIMED_OUTPUTS 1  // spool-motioncore: st_timed_set_outputs (M62/M63 on timed blocks)
+void st_timed_set_outputs (struct output_command *cmds);
+#define ST_TIMED_ADJ 1  // spool-motioncore: st_timed_push_adj, pos_adjust and st_adjusted are here
+bool st_timed_push_adj (const int32_t *delta_steps, const int32_t *pos_adjust, float duration_s, float rate_mm_min, uint32_t tag);
+// Free segment slots.
+uint_fast8_t st_timed_room (void);
+// True while segments are queued.
+bool st_timed_pending (void);
+// Tag of the piece being executed, 0 if none.
+uint32_t st_timed_exec_tag (void);
+
+/*! \brief Motion back end (spool-motioncore): an outside scheduler that owns segment preparation for the
+planner's ordinary blocks, through timed segments; grblHAL's own prep still runs system motions (homing,
+parking). The planner buffer stays the queue: the back end discards each block when it has finished
+preparing it, as the prep does. Every hook is optional.
+*/
+typedef struct {
+    bool (*prep)(void);             //!< From st_prep_buffer(): fill the segment buffer. True if it did.
+    void (*planner_reset)(void);    //!< From plan_reset(): every queued block was discarded.
+    void (*reset)(void);            //!< From st_reset(): the stepper and its buffers were reset.
+    volatile uint8_t watch;         //!< The probe watch on the back end's motion: 0 off, 1 armed once the probe reads
+                                    //!< clear, 2 armed. The stepper interrupt reads the probe as the probe cycle does.
+    volatile bool contact;          //!< Set by the interrupt at a contact (sys.probe_position latched); the watch is off.
+} st_backend_t;
+
+extern st_backend_t st_backend;
+extern volatile int32_t st_adjusted[N_AXIS];   // spool-motioncore: the pos_adjust steps applied so far, per axis
+// Motion the producer of timed segments still holds besides the queued ones (motioncore's pieces on the spool
+// path, which grblHAL's planner never sees): a cycle start resumes on it too, after a hold. NULL: none.
+void st_timed_set_more (bool (*more)(void));
+// True while segments are queued or the producer holds more motion.
+bool st_timed_ready (void);
+
 // Called by realtime status reporting if realtime rate reporting is enabled in config.h.
 float st_get_realtime_rate (void);
+
+// Returns the line number of the block the steppers are executing, or of the last one executed.
+uint32_t st_get_executing_line_number (void);
 
 void stepper_driver_interrupt_handler (void);
 

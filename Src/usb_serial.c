@@ -91,7 +91,7 @@ static inline bool usb_write (void)
         ms = hal.get_elapsed_ticks();              
     }
 
-    // The port has this buffer now, so the other one is next whatever becomes of the empty packet
+    // spool-motioncore: the port has this buffer now, so the other one is next whatever becomes of the empty packet
     bool whole = txbuf.length % 64 == 0;
 
     txbuf.use_tx2data = !txbuf.use_tx2data;
@@ -129,7 +129,7 @@ static bool usb_put_c (const uint8_t c)
     return true;
 }
 
-// While a write waits for the port it runs the realtime hooks, and those write too (a message, a
+// spool-motioncore: while a write waits for the port it runs the realtime hooks, and those write too (a message, a
 // status report). What they write is kept here and goes out when the line in progress is complete.
 #ifndef USB_TX_HOLD
 #define USB_TX_HOLD 512

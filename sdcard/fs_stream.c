@@ -587,8 +587,17 @@ FLASHMEM status_code_t stream_file (sys_state_t state, char *fname)
     return retval;
 }
 
+#if MC_ADAPTER_ENABLE
+extern int mc_spool_job (uint32_t *executing, bool *complete);   // spool-motioncore (mc_spool.c)
+#endif
+
 FLASHMEM static status_code_t cmd_file_filtered (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     status_code_t retval = Status_Unhandled;
 
     if(args)
@@ -604,6 +613,11 @@ FLASHMEM static status_code_t cmd_file_filtered (sys_state_t state, char *args)
 
 FLASHMEM static status_code_t cmd_file_all (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     status_code_t retval = Status_Unhandled;
 
     if(args)
@@ -619,6 +633,11 @@ FLASHMEM static status_code_t cmd_file_all (sys_state_t state, char *args)
 
 FLASHMEM static status_code_t cmd_rewind (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     frewind = true;
 
     return Status_OK;
@@ -626,6 +645,11 @@ FLASHMEM static status_code_t cmd_rewind (sys_state_t state, char *args)
 
 FLASHMEM static status_code_t sd_cmd_to_output (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     status_code_t retval = Status_Unhandled;
 
     if(!fs.mounted)
@@ -661,6 +685,11 @@ FLASHMEM static status_code_t sd_cmd_to_output (sys_state_t state, char *args)
 
 FLASHMEM static status_code_t cmd_unlink (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     status_code_t retval = Status_Unhandled;
 
     if(!fs.mounted)

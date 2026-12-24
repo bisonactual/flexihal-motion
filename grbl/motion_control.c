@@ -115,7 +115,7 @@ bool mc_line (float *target, plan_line_data_t *pl_data)
 
 #if ENABLE_BACKLASH_COMPENSATION
 
-        if(backlash_enabled.mask) {
+        if(backlash_enabled.mask && !st_backend.prep) { // spool-motioncore: motioncore compensates backlash itself
 
             bool add_comp = false;
             uint_fast8_t idx = N_AXIS, axismask = bit(N_AXIS - 1);

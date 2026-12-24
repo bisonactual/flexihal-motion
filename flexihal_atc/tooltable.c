@@ -590,8 +590,9 @@ static bool set_tool_write (tool_data_t *tool_data)
     return true;
 }
 
-// What a macro changed is written once its file is closed, not as it returns: its file is still open then, a third one
-// with the table and its copy, and there may be no memory for that.
+// spool-motioncore: what a macro changed is written once its file is closed, not as it returns. Its file is still open then, a third
+// one with the table and its copy, and the heap has no room for that: the length was lost without a word. (A macro that ended
+// without M99 never came here, and one that set a length twice hooked this in twice and did not end.)
 static void late_write (void *data)
 {
     if(hal.stream.file != NULL) {
@@ -632,6 +633,12 @@ static void queue_late_write (void)
 {
     if(!write_queued && !(write_queued = task_add_delayed(late_write, NULL, 10)))
         report_message("tool table: not written to the card", Message_Warning);
+}
+
+// A write is to come: a job's tool change is not over until it is done.
+bool tooltable_busy (void)
+{
+    return write_queued;
 }
 
 // ---------------------------------------------------------------------------

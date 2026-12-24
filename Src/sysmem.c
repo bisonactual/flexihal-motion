@@ -45,7 +45,14 @@ void *_sbrk(int incr)
 		heap_end = &end;
 
 	prev_heap_end = heap_end;
+#if MC_ADAPTER_ENABLE // spool-motioncore: keep a stack reserve
+#ifndef MC_STACK_RESERVE
+#define MC_STACK_RESERVE 8192
+#endif
+	if (heap_end + incr > stack_ptr - (incr > 0 ? MC_STACK_RESERVE : 0)) // growth only: sbrk(0) still answers
+#else
 	if (heap_end + incr > stack_ptr)
+#endif
 	{
 		errno = ENOMEM;
 		return (void *)-1;

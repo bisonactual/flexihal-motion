@@ -511,7 +511,7 @@ FLASHMEM void report_grbl_settings (bool all, void *data)
         free(all_settings);
 
     } else do {
-        for(idx = 0; idx < details->n_settings; idx++) {
+        for(idx = 0; idx < details->n_settings; idx++) { // spool-motioncore: this table's count
             setting = &details->settings[idx];
             if(!is_hidden(setting) && (all || setting->type == Setting_IsLegacy || setting->type == Setting_IsLegacyFn) &&
                   (setting->is_available == NULL || setting->is_available(setting, 0)))

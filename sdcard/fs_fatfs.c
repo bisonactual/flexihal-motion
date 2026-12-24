@@ -96,7 +96,7 @@ static vfs_file_t *fs_open (const char *filename, const char *mode)
 
 static void fs_close (vfs_file_t *file)
 {
-    f_close((FIL *)&file->handle);
+    vfs_errno = f_close((FIL *)&file->handle); // spool-motioncore: an upload whose close failed is not on the card
     free(file);
 }
 

@@ -152,13 +152,27 @@ static bool sdcard_unmount (void)
     return fatfs == NULL;
 }
 
+#if MC_ADAPTER_ENABLE
+extern int mc_spool_job (uint32_t *executing, bool *complete);   // spool-motioncore (mc_spool.c)
+#endif
+
 FLASHMEM static status_code_t sd_cmd_mount (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     return sdcard_mount() ? Status_OK : Status_SDMountError;
 }
 
 FLASHMEM static status_code_t sd_cmd_unmount (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     return fatfs ? (sdcard_unmount() ? Status_OK : Status_SDMountError) : Status_SDNotMounted;
 }
 
@@ -166,6 +180,11 @@ FLASHMEM static status_code_t sd_cmd_unmount (sys_state_t state, char *args)
 
 FLASHMEM static status_code_t sd_cmd_format (sys_state_t state, char *args)
 {
+#if MC_ADAPTER_ENABLE
+    if(mc_spool_job(NULL, NULL) == 1)       // spool-motioncore: no blocking file work during a spool job
+        return Status_IdleError;
+#endif
+
     status_code_t status = Status_InvalidStatement;
 
     if(fatfs) {

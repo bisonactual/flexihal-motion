@@ -30,6 +30,7 @@
 #include "nuts_bolts.h"
 #include "planner.h"
 #include "protocol.h"
+#include "stepper.h" // spool-motioncore: st_backend
 
 #ifndef ROTARY_FIX
 #define ROTARY_FIX 0
@@ -256,6 +257,9 @@ FLASHMEM bool plan_reset (void)
     pl.override.rapid_rate = sys.override.rapid_rate;
 
     plan_reset_buffer(&block_buffer, block_buffer.blocks[0].next == NULL);
+
+    if(st_backend.planner_reset)    // spool-motioncore: queued motion discarded
+        st_backend.planner_reset();
 
     return true;
 }

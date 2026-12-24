@@ -35,8 +35,15 @@ static uint32_t prescaler = WIZCHIP_SPI_PRESCALER;
 static void (*irq_callback)(void);
 static volatile bool spin_lock = false;
 
+#if MCS_STORE_SD
+extern void spi_shared_bus_wait (void);     // spool-motioncore: the spool's SD step in progress finishes first
+#endif
+
 static void wizchip_select (void)
 {
+#if MCS_STORE_SD
+    spi_shared_bus_wait();
+#endif
     //if(prescaler != WIZCHIP_SPI_PRESCALER)
         prescaler = spi_set_speed(WIZCHIP_SPI_PRESCALER);
 
