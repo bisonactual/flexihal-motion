@@ -41,6 +41,7 @@
 #include "grbl/stream.h"
 #include "grbl/core_handlers.h"
 #include "grbl/state_machine.h"
+#include "grbl/task.h"
 
 #include "tooltable.h"
 
@@ -64,7 +65,10 @@ static on_report_options_ptr on_report_options;
 
 static tool_data_t      pending_set_tool     = {0};
 static bool             pending_set_tool_valid = false;
-static on_macro_return_ptr on_set_return   = NULL;
+static tool_id_t        pending_register_tool = 0;
+static bool             write_queued = false;   // late_write() is to come
+
+static void queue_late_write (void);
 
 void tooltable_set_max_pockets (uint16_t n)
 {
@@ -586,31 +590,53 @@ static bool set_tool_write (tool_data_t *tool_data)
     return true;
 }
 
-static void deferred_set_tool (void)
+// What a macro changed is written once its file is closed, not as it returns: its file is still open then, a third one
+// with the table and its copy, and there may be no memory for that.
+static void late_write (void *data)
 {
-    grbl.on_macro_return = on_set_return;
-    on_set_return = NULL;
+    if(hal.stream.file != NULL) {
+        write_queued = task_add_delayed(late_write, NULL, 10);
+        return;
+    }
+
+    write_queued = false;
+
+    if(pending_register_tool > 0) {
+        tool_id_t tool_id = pending_register_tool;
+        pending_register_tool = 0;
+        if(tooltable_register_tool(tool_id, NULL) == CarouselOp_WriteError)
+            report_message("tool table: the new tool could not be written to the card", Message_Warning);
+    }
 
     if(pending_set_tool_valid) {
         tool_pocket_t existing;
-        if(file_find(pending_set_tool.tool_id, &existing)) {
-            set_tool_write(&pending_set_tool);
-        } else {
+        bool ok;
+        if(file_find(pending_set_tool.tool_id, &existing))
+            ok = set_tool_write(&pending_set_tool);
+        else {
             tool_pocket_t newentry = {0};
             newentry.tool      = pending_set_tool;
             newentry.pocket_id = 0;
-            append_tool(&newentry);
+            ok = append_tool(&newentry);
         }
-        // Clear after write so subsequent getTool calls read from file
-        pending_set_tool_valid = false;
-        memset(&pending_set_tool, 0, sizeof(pending_set_tool));
+        // Clear after write so subsequent getTool calls read from file. Not written: getTool goes on answering with it.
+        if(ok) {
+            pending_set_tool_valid = false;
+            memset(&pending_set_tool, 0, sizeof(pending_set_tool));
+        } else
+            report_message("tool table: the tool's length could not be written to the card, it is lost at power off", Message_Warning);
     }
-
-    if(grbl.on_macro_return)
-        grbl.on_macro_return();
 }
 
+static void queue_late_write (void)
+{
+    if(!write_queued && !(write_queued = task_add_delayed(late_write, NULL, 10)))
+        report_message("tool table: not written to the card", Message_Warning);
+}
 
+// ---------------------------------------------------------------------------
+// grbl.tool_table.set_tool
+// ---------------------------------------------------------------------------
 static bool setTool (tool_data_t *tool_data)
 {
     if(!tool_data || tool_data->tool_id <= 0)
@@ -618,12 +644,19 @@ static bool setTool (tool_data_t *tool_data)
 
     if(hal.stream.file != NULL) {
         // Macro is running — defer the write, serve from pending until written
+        if(pending_set_tool_valid && write_queued && pending_set_tool.tool_id != tool_data->tool_id) {
+            report_message("tool table: one macro can set one tool's length, the second is not kept", Message_Warning);
+            return false;
+        }
         pending_set_tool       = *tool_data;
         pending_set_tool_valid = true;
-        on_set_return          = grbl.on_macro_return;
-        grbl.on_macro_return   = deferred_set_tool;
+        queue_late_write();
         return true;
     }
+
+    // one kept because it could not be written: this is newer
+    if(pending_set_tool_valid && pending_set_tool.tool_id == tool_data->tool_id)
+        pending_set_tool_valid = false;
 
     return set_tool_write(tool_data);
 }
@@ -820,31 +853,12 @@ carousel_op_result_t tooltable_delete (tool_id_t tool_id)
 // Registers new tools automatically and updates current_tool.
 // Pocket assignments are permanent — managed explicitly via $TCADD/$TCRM.
 // ---------------------------------------------------------------------------
-static tool_id_t pending_register_tool = 0;
-static on_macro_return_ptr on_changed_return   = NULL;
-
-static void deferred_register_tool (void)
-{
-    grbl.on_macro_return = on_changed_return;
-    on_changed_return = NULL;
-
-    if(pending_register_tool > 0) {
-        tool_id_t tool_id = pending_register_tool;
-        pending_register_tool = 0;
-        tooltable_register_tool(tool_id, NULL);
-    }
-
-    if(grbl.on_macro_return)
-        grbl.on_macro_return();
-}
-
 static void onToolChanged (tool_data_t *tool)
 {
     if(fs_available && tool->tool_id > 0) {
         if(hal.stream.file != NULL) {
             pending_register_tool = tool->tool_id;
-            on_changed_return       = grbl.on_macro_return;
-            grbl.on_macro_return  = deferred_register_tool;
+            queue_late_write();
         } else {
             tooltable_register_tool(tool->tool_id, NULL);
         }
