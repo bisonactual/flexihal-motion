@@ -1,0 +1,9 @@
+{
+  "name": "flight_recorder",
+  "version": "0.4.0-sd",
+  "description": "Flight recorder plugin for grblHAL: job record in FRAM or on the SD card, stream-loss retract",
+  "license": "GPL-3.0-or-later",
+  "build": {
+    "srcFilter": ["+<*.c>", "-<storage_file.c>", "-<board_sim.c>"]
+  }
+}

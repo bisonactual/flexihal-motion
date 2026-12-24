@@ -1,0 +1,8 @@
+{
+  "name": "spool_motioncore",
+  "version": "0.1.0-a7",
+  "description": "spool-motioncore for grblHAL: motioncore as the motion planner, the FIX64 spool on the SD card",
+  "license": "GPL-3.0-or-later",
+  "build": { "srcFilter": ["-<*>", "+<mc_adapter.c>", "+<mc_core.c>", "+<mc_profile_scurve.c>", "+<sd_spi.c>",
+                           "+<mcs_store_sd.c>", "+<mc_spool_sd.c>", "+<mc_bench_a7.c>", "+<net_w5500.c>"] }
+}
