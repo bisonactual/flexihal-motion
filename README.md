@@ -41,7 +41,8 @@ pio run -e f446re_flexi_cnc_printnc_eth_sd_motion
 
 | Build | Axes |
 |---|---|
-| `f446re_flexi_cnc_printnc_eth_sd_motion` | X, Y on two motors with auto-squaring, Z |
+| `f446re_flexi_cnc_printnc_eth_sd_motion` | X, Y on two motors with auto-squaring (the second on M3), Z |
+| `f446re_flexi_cnc_printnc_eth_sd_4x_motion` | X, Y on two motors with auto-squaring (**the second on M4**), Z, **A on M3** |
 | `f446re_flexi_cnc_5axis_eth_sd_motion` | X, Y, Z, A on M3, B on M4 |
 
 The firmware is the `FLEXI_HAL_..._MOTION_....uf2` that appears in this folder. Expatria's own builds are still in `platformio.ini`.
@@ -68,7 +69,7 @@ The commands are described at the top of these files in [`spool_motioncore`](spo
 | Setting | |
 |---|---|
 | `$778`, `$799` | lift, and seconds to wait, when the job's moves stop coming |
-| `$779` | five axes: the tool always points along Z (no tilting head) |
+| `$779` | four or five axes: 1 if the tool always points along Z (no tilting head). Off by default: a pause then doesn't lift |
 | `$780`-`$783` | the lift at a pause, and the way back |
 | `$784`-`$787` | the spindle's warm-up before a resume |
 | `$788` | tool changes are automatic |

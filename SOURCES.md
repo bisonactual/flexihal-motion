@@ -24,7 +24,7 @@ the newest published commit is used.
 | `spool_motioncore` | the motion planner, the jobs on the SD card and the networking |
 | `flight_recorder` | [Flight-Recorder](https://github.com/bisonactual/Flight-Recorder), the job record |
 | `flexi_hardfloat.py` | the processor's floating point unit switched on, for the motion builds |
-| `platformio.ini` | the two motion builds, at the end |
+| `platformio.ini` | the three motion builds, at the end |
 
 ## Changed here (December 2026, bisonactual)
 
