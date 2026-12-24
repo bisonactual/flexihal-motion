@@ -1,19 +1,9 @@
-[submodule "grbl"]
-	path = grbl
-	url = https://github.com/Expatria-Technologies/core/
 [submodule "eeprom"]
 	path = eeprom
 	url = https://github.com/grblHAL/Plugin_EEPROM
-[submodule "keypad"]
-	path = keypad
-	url = https://github.com/Expatria-Technologies/Plugin_I2C_keypad
-	branch = Interactive_Jog
 [submodule "odometer"]
 	path = odometer
 	url = https://github.com/grblHAL/Plugin_odometer
-[submodule "sdcard"]
-	path = sdcard
-	url = https://github.com/grblHAL/Plugin_SD_card
 [submodule "spindle"]
 	path = spindle
 	url = https://github.com/Expatria-Technologies/Plugins_spindle/
@@ -30,9 +20,6 @@
 [submodule "bluetooth"]
 	path = bluetooth
 	url = https://github.com/grblHAL/Plugins_Bluetooth
-[submodule "rgb"]
-	path = rgb
-	url = https://github.com/Expatria-Technologies/grblhal-rgb-plugin
 [submodule "embroidery"]
 	path = embroidery
 	url = https://github.com/grblHAL/Plugin_embroidery
@@ -60,9 +47,6 @@
 [submodule "openpnp"]
 	path = openpnp
 	url = https://github.com/grblHAL/Plugin_OpenPNP/
-[submodule "flexihal_atc"]
-	path = flexihal_atc
-	url = https://github.com/Expatria-Technologies/flexihal_atc.git
 [submodule "atci"]
 	path = atci
 	url = https://github.com/Expatria-Technologies/sienci-atci-plugin.git
