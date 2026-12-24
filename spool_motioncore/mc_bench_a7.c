@@ -7,8 +7,8 @@
 
   Part of spool-motioncore. Compiles into grblHAL (GPLv3).
 
-  Only with MC_BENCH_WATCHDOG (a developer's build for a board on the bench). THAT BUILD HAS NO
-  E-STOP INPUT: IT MUST NEVER GO ON A MACHINE.
+  Only with MC_BENCH_WATCHDOG (a developer's build for a board on the bench). That build has none
+  of the board's control inputs: it is not for a machine.
 
   - The independent watchdog (IWDG, 8 s) is fed from the realtime loop: a foreground hang resets the board.
   - A hard fault saves where it happened (stacked PC and LR, the fault status registers) in a RAM record that a
