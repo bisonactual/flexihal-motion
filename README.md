@@ -9,35 +9,30 @@ grblHAL firmware for Expatria's Flexi-HAL A7 (STM32F446) with a uFlexiNET module
 - **Pause, inspect and resume** within such a job: lift, jog, change the tool, go back and carry on.
 - **Networking on the W5500's own TCP/IP** instead of lwIP, which frees about 30 KB of RAM.
 
-A normal G-code sender works as before. Jobs from the SD card need a sender that writes them.
-
-> **This firmware has not run on a real machine yet.** It has been tested on a bare board and in a simulator only, by
-> builds with the board's control inputs left out, as nothing was wired to them. The builds here have them in. On the
-> bare board they start, and with nothing wired the input marked E-stop puts them in `Alarm` and nothing moves.
+A normal G-code sender works as before. Jobs from the SD card need a sender that writes them. You can use JerkyBear to do this. Available for Windows and Linux.
 
 The ready-made firmware files are on the [Releases](https://github.com/bisonactual/flexihal-motion/releases) page, marked
-as pre-releases for that reason.
+as pre-releases.
 
 ## What you need
 
 - A Flexi-HAL A7 with a uFlexiNET module and an SD card in it (FAT32 or exFAT). The firmware makes one file on the
-  card, `SPOOL.BIN`, 256 MB unless `$789` says otherwise.
+  card, `SPOOL.BIN`, 256 MB unless `$789` says otherwise. You do not need to reformat your SD Card
+
+  Your SD Card must be of good quality, A1 or A2. We provide a utility to allow you to test it. It can be found at:
+
+  Note that ethernet runs faster than USB and more resiliently on this point.
+
+  Note that RAM is tight on this board, but should be sufficient. I may post a build putting the settings into the 4KB reserve RAM block if required, but nothing suggests it is. If you are going to build esoteric stuff on top, be aware.
+  There is enough RAM to run the ATC and scienci Keepout plugin with motioncore. 
+  
 
 ## Putting it on the board
 
-Send `$UF2`: the board restarts as a USB drive. Copy the `.uf2` file for your machine onto it, and it restarts with the new
+Send `$UF2`: the board restarts as a USB drive or double click rst on the board. Copy the `.uf2` file for your machine onto it, and it restarts with the new
 firmware.
 
 ## Building
-
-With [PlatformIO](https://platformio.org/). Some of grblHAL's plugins are submodules, so clone with them (GitHub's own
-ZIP doesn't have them; the `full-source` ZIP on the Releases page does):
-
-```
-git clone --recurse-submodules https://github.com/bisonactual/flexihal-motion.git
-cd flexihal-motion
-pio run -e f446re_flexi_cnc_printnc_eth_sd_motion
-```
 
 | Build | Axes |
 |---|---|
@@ -49,11 +44,6 @@ The firmware is the `FLEXI_HAL_..._MOTION_....uf2` that appears in this folder. 
 
 Write your settings down first (`$$`): changing firmware can put them back to their defaults.
 
-### The input marked "E-stop"
-
-It is not an emergency stop: a real one cuts the power in hardware. This input tells the firmware that it happened. The
-board halts when its 24 V is gone, so an E-stop that cuts the 24 V needs no extra wire. That relies on `$14` (invert
-control inputs) being at its default, 78.
 
 ## Commands and settings
 
