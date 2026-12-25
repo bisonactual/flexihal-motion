@@ -19,7 +19,7 @@ as pre-releases.
 - A Flexi-HAL A7 with a uFlexiNET module and an SD card in it (FAT32 or exFAT). The firmware makes one file on the
   card, `SPOOL.BIN`, 256 MB unless `$789` says otherwise. You do not need to reformat your SD Card
 
-  Your SD Card must be of good quality, A1 or A2. We provide a utility to allow you to test it. It can be found at:
+  Your SD Card must be of good quality, A1 or A2. We provide a utility to allow you to test it. It can be found at: [SD Card Check](https://github.com/bisonactual/flexihal-motion/releases/tag/sdcheck-v1.0)
 
   Note that ethernet runs faster than USB and more resiliently on this point.
 
